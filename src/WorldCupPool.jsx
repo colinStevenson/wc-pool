@@ -1,11 +1,9 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 
 /* ---------------------------------------------------------------------------
-   Seed data (from World_Cup.xlsx). Team values are GROUP STAGE points.
-   Player totals recompute live from their teams' results.
+   Player entries (from World_Cup.xlsx). All team points are computed live from
+   the openfootball worldcup.json feed in syncResults() — nothing is seeded.
 --------------------------------------------------------------------------- */
-const TEAM_GS = { "Algeria": 1, "Argentina": 8, "Australia": 4, "Austria": 4, "Belgium": 6, "Bosnia and Herzegovina": 1, "Brazil": 7, "Cabo Verde": 3, "Canada": 4, "Colombia": 7, "Congo DR": 1, "Croatia": 5, "Curaçao": 0, "Czechia": 0, "Ecuador": 1, "Egypt": 4, "England": 7, "France": 8, "Germany": 7, "Ghana": 1, "Haiti": 0, "Iran": 0, "Iraq": 0, "Ivory Coast": 5, "Japan": 4, "Jordan": 0, "Mexico": 8, "Morocco": 5, "Netherlands": 7, "New Zealand": 0, "Norway": 5, "Panama": 0, "Paraguay": 1, "Portugal": 4, "Qatar": 0, "Saudi Arabia": 0, "Scotland": 1, "Senegal": 1, "South Africa": 4, "South Korea": 1, "Spain": 7, "Sweden": 1, "Switzerland": 7, "Tunisia": 0, "Turkey": 1, "United States": 7, "Uruguay": 0, "Uzbekistan": 0 };
-
 const PLAYERS = [{ "name": "Colin Stevenson", "goals": 3, "picks": ["Argentina", "Belgium", "Mexico", "United States", "Switzerland", "Congo DR"] }, { "name": "Devin Lawler", "goals": 2, "picks": ["Argentina", "Brazil", "Switzerland", "Mexico", "United States"] }, { "name": "Martin Kraft", "goals": 5, "picks": ["Argentina", "Germany", "Japan", "United States", "Mexico"] }, { "name": "Dave Lewis", "goals": 3, "picks": ["France", "United States", "Mexico", "Croatia", "Canada"] }, { "name": "Joe Appel", "goals": 4, "picks": ["France", "Argentina", "Mexico", "Switzerland"] }, { "name": "Chris D'alesio", "goals": 3, "picks": ["England", "Argentina", "Mexico", "Switzerland", "Senegal"] }, { "name": "Rachel Raymond", "goals": 5, "picks": ["England", "Ecuador", "Argentina", "Germany"], "adjust": 8, "note": "5th pick missing in the source sheet (worth 8 pts — likely France or Mexico). Add it in the Teams tab note, or edit her picks to keep knockout scoring accurate." }, { "name": "Emily Appel", "goals": 3, "picks": ["France", "Germany", "United States", "Mexico"] }, { "name": "Steve Appel", "goals": 3, "picks": ["France", "Germany", "United States", "Mexico"] }, { "name": "Brian Harrigan", "goals": 4, "picks": ["Argentina", "Germany", "Colombia", "Uruguay", "Mexico"] }, { "name": "Andrew Lorey", "goals": 3, "picks": ["England", "Argentina", "Netherlands", "United States"] }, { "name": "Mike Sisson", "goals": 5, "picks": ["Japan", "Belgium", "Mexico", "Brazil", "Canada"] }, { "name": "Joe Pomaranski", "goals": 3, "picks": ["Argentina", "Germany", "England", "United States"] }, { "name": "Joe Gibbs", "goals": 3, "picks": ["England", "Argentina", "Mexico", "Morocco", "Uzbekistan"] }, { "name": "Timothy Landis", "goals": 1, "picks": ["Argentina", "Germany", "Netherlands", "Belgium"] }, { "name": "Kenny Burke", "goals": 5, "picks": ["England", "Brazil", "Colombia", "United States"] }, { "name": "Robert Munson", "goals": null, "picks": ["England", "Netherlands", "Belgium", "United States"] }, { "name": "Kyle Landis", "goals": 3, "picks": ["Spain", "Argentina", "Mexico", "Canada"] }, { "name": "Chance Palmiter", "goals": 3, "picks": ["France", "Netherlands", "United States", "Croatia", "Curaçao"] }, { "name": "Willy Giesler", "goals": 3, "picks": ["Portugal", "Colombia", "Argentina", "Netherlands"] }, { "name": "Colin Fiddler", "goals": 3, "picks": ["Argentina", "Germany", "Netherlands", "Japan", "Qatar"] }, { "name": "Steve Smith", "goals": 5, "picks": ["Argentina", "Portugal", "Brazil", "United States"] }, { "name": "Jenna Price", "goals": 4, "picks": ["France", "Mexico", "Morocco", "Senegal", "Canada"] }, { "name": "Ethan Short", "goals": 3, "picks": ["France", "Norway", "Japan", "Canada", "South Africa"] }, { "name": "Matt Schuh", "goals": 3, "picks": ["Germany", "Belgium", "Switzerland", "Egypt", "Senegal"] }, { "name": "Kory Yoder", "goals": 4, "picks": ["Portugal", "Belgium", "United States", "Mexico", "Uruguay"] }, { "name": "Mike Macksood", "goals": 5, "picks": ["United States", "England", "Portugal", "Colombia"] }, { "name": "Kris Durstock", "goals": 3, "picks": ["Spain", "Argentina", "Mexico", "Senegal"] }, { "name": "William Appel", "goals": 4, "picks": ["France", "Germany", "Morocco", "Canada"] }, { "name": "Travis Harrison", "goals": 3, "picks": ["Portugal", "Morocco", "Argentina", "Germany"] }, { "name": "Brian Grady", "goals": 5, "picks": ["France", "Argentina", "Colombia", "Senegal"] }, { "name": "Christy Crow", "goals": 5, "picks": ["Spain", "Argentina", "Mexico", "Scotland"] }, { "name": "Andy Lawler", "goals": 1, "picks": ["France", "Portugal", "United States", "Canada"] }, { "name": "Richard Hinton", "goals": 2, "picks": ["Spain", "Switzerland", "Mexico", "Ecuador", "Jordan"] }, { "name": "Michael Farley", "goals": 5, "picks": ["Spain", "Argentina", "United States", "South Korea"] }, { "name": "Jared Gettinger", "goals": 3, "picks": ["England", "Portugal", "United States", "Norway"] }, { "name": "Eric Kapp", "goals": 4, "picks": ["France", "Argentina", "Netherlands", "Haiti"] }, { "name": "Pat Lawler", "goals": 4, "picks": ["Spain", "Argentina", "Algeria", "United States"] }, { "name": "Dan Heekin", "goals": 4, "picks": ["Spain", "Argentina", "Netherlands"] }, { "name": "Jeff Tomczek", "goals": 3, "picks": ["Argentina", "Belgium", "Portugal", "Japan"] }, { "name": "Mack Mikesood", "goals": 5, "picks": ["France", "Brazil", "Netherlands"] }, { "name": "Ross Taylor", "goals": 4, "picks": ["France", "Brazil", "Germany"] }, { "name": "Ben Raymond", "goals": 3, "picks": ["France", "England", "Colombia"] }, { "name": "Tom Reckley", "goals": 4, "picks": ["England", "Portugal", "Brazil", "South Africa"] }, { "name": "Jack Kane", "goals": 4, "picks": ["France", "Brazil", "Belgium"] }, { "name": "Philip Oehler", "goals": 6, "picks": ["France", "Argentina", "Japan", "Scotland"] }, { "name": "John Brennan", "goals": 3, "picks": ["England", "Spain", "United States"] }, { "name": "Chris Coady", "goals": 4, "picks": ["France", "England", "Morocco"] }, { "name": "Chuck Ackerman", "goals": 3, "picks": ["Senegal", "Scotland", "England", "Belgium", "Norway"] }, { "name": "Julia Brown", "goals": 3, "picks": ["France", "England", "Norway"] }, { "name": "Elanor Lawler", "goals": 5, "picks": ["Brazil", "Turkey", "Czechia", "Morocco", "Germany"] }, { "name": "Jeff Fisher", "goals": 4, "picks": ["England", "Portugal", "Netherlands", "Senegal"] }, { "name": "Fiorella Vaccari", "goals": 2, "picks": ["Spain", "France", "South Africa"] }, { "name": "Sarah Lawler", "goals": 5, "picks": ["Sweden", "United States", "Portugal", "England", "Curaçao"] }, { "name": "Jim Caruso", "goals": 5, "picks": ["Spain", "Portugal", "Norway"] }, { "name": "Laura Luna", "goals": 4, "picks": ["Spain", "France", "Congo DR"] }, { "name": "Greg Arocho", "goals": 3, "picks": ["Spain", "France", "Congo DR"] }, { "name": "Dora Febles", "goals": 3, "picks": ["Spain", "France", "Uzbekistan"] }];
 
 /* Team prices (cost to draft) and payouts, from the Rules sheet. */
@@ -31,7 +29,9 @@ const STORAGE_KEY = "wc_pool_state_v1";
 const ARNOLD_URL = "https://npr.brightspotcdn.com/legacy/sites/wnpr/files/202011/benedict_arnold.jpg";
 const USA = "United States";
 
-const ALL_TEAMS = Object.keys(TEAM_GS).sort((a, b) => a.localeCompare(b));
+/* The 48-team pool roster comes from the draft-price table; team points are
+   never seeded here — they are derived entirely from the fetched results. */
+const ALL_TEAMS = Object.keys(TEAM_PRICE).sort((a, b) => a.localeCompare(b));
 
 const ALIAS = {
   "USA": "United States",
@@ -51,7 +51,7 @@ export default function WorldCupPool() {
 
   // editable state
   const [teams, setTeams] = useState(() =>
-    Object.fromEntries(ALL_TEAMS.map((t) => [t, { gs: TEAM_GS[t], ko: "" }]))
+    Object.fromEntries(ALL_TEAMS.map((t) => [t, { gs: 0, ko: "" }]))
   );
   const [milestones, setMilestones] = useState(DEFAULT_MILESTONES);
   const [finalGoals, setFinalGoals] = useState(""); // string; "" = not set
@@ -79,9 +79,10 @@ export default function WorldCupPool() {
 
         const s1 = m.score?.ft?.[0];
         const s2 = m.score?.ft?.[1];
-        if (s1 === undefined || s2 === undefined) continue;
 
         if (m.group) {
+          // Group standings need a final score; skip fixtures not yet played.
+          if (s1 === undefined || s2 === undefined) continue;
           if (!groupStandings[m.group]) groupStandings[m.group] = {};
           if (!groupStandings[m.group][t1] && ALL_TEAMS.includes(t1)) groupStandings[m.group][t1] = { pts: 0, gd: 0, gf: 0, w: 0 };
           if (!groupStandings[m.group][t2] && ALL_TEAMS.includes(t2)) groupStandings[m.group][t2] = { pts: 0, gd: 0, gf: 0, w: 0 };
@@ -104,23 +105,40 @@ export default function WorldCupPool() {
             if (ALL_TEAMS.includes(t2)) groupStandings[m.group][t2].pts += 1;
           }
         } else {
+          // openfootball uses singular "Quarter-final"/"Semi-final" labels.
           const roundMap = {
             "Round of 32": "r32",
             "Round of 16": "r16",
+            "Quarter-final": "r8",
             "Quarter-finals": "r8",
+            "Semi-final": "sf",
             "Semi-finals": "sf",
             "Final": "final"
           };
+          // Where the winner of each round lands next (Final winner = champion).
+          const nextRound = { r32: "r16", r16: "r8", r8: "sf", sf: "final", final: "champ" };
+          // Rank of each milestone, so a team only ever advances to its furthest.
+          const koRank = { r32: 1, r16: 2, r8: 3, sf: 4, final: 5, champ: 6 };
+          const setKo = (team, key) => {
+            if (!ALL_TEAMS.includes(team)) return;
+            if ((koRank[key] || 0) > (koRank[newTeams[team].ko] || 0)) newTeams[team].ko = key;
+          };
+
           const rKey = roundMap[m.round];
           if (rKey) {
-            if (ALL_TEAMS.includes(t1)) newTeams[t1].ko = rKey;
-            if (ALL_TEAMS.includes(t2)) newTeams[t2].ko = rKey;
+            // Appearing in a knockout fixture means the team reached that round.
+            setKo(t1, rKey);
+            setKo(t2, rKey);
 
-            if (m.round === "Final") {
-              const p1 = m.score?.p?.[0] || 0;
-              const p2 = m.score?.p?.[1] || 0;
-              if (s1 + p1 > s2 + p2 && ALL_TEAMS.includes(t1)) newTeams[t1].ko = "champ";
-              if (s2 + p2 > s1 + p1 && ALL_TEAMS.includes(t2)) newTeams[t2].ko = "champ";
+            // Once the match is played, the winner has advanced to the next round.
+            if (s1 !== undefined && s2 !== undefined) {
+              // Result = extra-time score if it went there, else full-time, then penalties.
+              const a1 = m.score?.et?.[0] ?? s1;
+              const a2 = m.score?.et?.[1] ?? s2;
+              const pen1 = m.score?.p?.[0] || 0;
+              const pen2 = m.score?.p?.[1] || 0;
+              if (a1 > a2 || (a1 === a2 && pen1 > pen2)) setKo(t1, nextRound[rKey]);
+              else if (a2 > a1 || (a2 === a1 && pen2 > pen1)) setKo(t2, nextRound[rKey]);
             }
           }
         }
@@ -175,7 +193,7 @@ export default function WorldCupPool() {
             setTeams((prev) => {
               const next = { ...prev };
               for (const t of ALL_TEAMS) {
-                if (s.teams[t]) next[t] = { gs: s.teams[t].gs ?? TEAM_GS[t], ko: s.teams[t].ko ?? "" };
+                if (s.teams[t]) next[t] = { gs: s.teams[t].gs ?? 0, ko: s.teams[t].ko ?? "" };
               }
               return next;
             });
@@ -261,7 +279,7 @@ export default function WorldCupPool() {
     setTeams((prev) => ({ ...prev, [name]: { ...prev[name], ...patch } }));
 
   const resetAll = () => {
-    setTeams(Object.fromEntries(ALL_TEAMS.map((t) => [t, { gs: TEAM_GS[t], ko: "" }])));
+    setTeams(Object.fromEntries(ALL_TEAMS.map((t) => [t, { gs: 0, ko: "" }])));
     setMilestones(DEFAULT_MILESTONES);
     setFinalGoals("");
   };
